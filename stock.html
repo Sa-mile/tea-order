@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            padding: 12px 12px 84px;
+            font-size: 14px;
+        }
+
+        h3 { font-size: 17px; font-weight: 700; margin-bottom: 12px; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .fade-in { animation: fadeIn 0.18s ease both; }
+
+        input[type=text], input[type=number], select, textarea {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(0,0,0,0.15);
+            background: var(--tg-theme-secondary-bg-color);
+            color: var(--tg-theme-text-color);
+            font-size: 16px;
+            font-family: inherit;
+        }
+        textarea { min-height: 150px; resize: vertical; }
+        input::placeholder, textarea::placeholder { color: var(--tg-theme-hint-color); }
+
+        /* ─── МІСЦЯ ─── */
+        .loc-tabs { display: flex; gap: 6px; margin: 10px 0 12px; overflow-x: auto; }
+        .loc-tab {
+            flex: 1 0 auto;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1.5px solid rgba(0,0,0,0.15);
+            background: transparent;
+            color: var(--tg-theme-text-color);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .loc-tab.active { background: #31b545; border-color: #31b545; color: #fff; }
+        .loc-tab small { opacity: .8; font-weight: 500; margin-left: 4px; }
+
+        /* ─── ПОЗИЦІЇ ─── */
+        .card {
+            background: var(--tg-theme-secondary-bg-color);
+            border-radius: 12px;
+            padding: 4px 14px;
+            margin-bottom: 14px;
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+        .item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.06);
+            cursor: pointer;
+        }
+        .item:last-child { border-bottom: none; }
+        .item:active { opacity: .6; }
+        .item-name { flex: 1; font-weight: 600; font-size: 15px; min-width: 0; }
+        .item-name small { display: block; font-weight: 400; font-size: 12px; color: var(--tg-theme-hint-color); margin-top: 2px; }
+        .item-qty { font-size: 20px; font-weight: 800; white-space: nowrap; }
+        .item-qty small { font-size: 12px; font-weight: 500; color: var(--tg-theme-hint-color); margin-left: 3px; }
+        .item.zero .item-qty { color: var(--tg-theme-hint-color); font-weight: 600; }
+        .low-chip {
+            background: rgba(255,152,0,0.16); color: #e68900;
+            padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; margin-left: 6px;
+        }
+
+        .hint { text-align: center; padding: 26px 16px; color: var(--tg-theme-hint-color); font-size: 14px; }
+        .link-btn { background: none; border: none; color: var(--tg-theme-link-color, #2481cc); font-size: 14px; cursor: pointer; padding: 8px; }
+
+        /* ─── ІСТОРІЯ ─── */
+        .move { padding: 11px 0; border-bottom: 1px solid rgba(0,0,0,0.06); display: flex; gap: 10px; align-items: center; }
+        .move:last-child { border-bottom: none; }
+        .move-main { flex: 1; min-width: 0; }
+        .move-text { font-size: 14px; line-height: 1.35; }
+        .move-meta { font-size: 12px; color: var(--tg-theme-hint-color); margin-top: 2px; }
+        .move.undone .move-text { text-decoration: line-through; opacity: .55; }
+        .undo-btn {
+            border: 1.5px solid #e53935; color: #e53935; background: transparent;
+            border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+
+        /* ─── НИЖНЄ МЕНЮ ─── */
+        .bottom-nav {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 500;
+            display: flex; gap: 6px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+            background: var(--tg-theme-bg-color);
+            border-top: 1px solid rgba(0,0,0,0.08);
+        }
+        .nav-btn {
+            flex: 1; padding: 11px 6px; border-radius: 10px; border: none;
+            background: var(--tg-theme-secondary-bg-color); color: var(--tg-theme-text-color);
+            font-size: 14px; font-weight: 600; cursor: pointer;
+        }
+        .nav-btn.active { background: #31b545; color: #fff; }
+
+        /* ─── КНОПКИ ─── */
+        .btn {
+            width: 100%; padding: 15px; border: none; border-radius: 12px;
+            font-weight: 700; font-size: 16px; cursor: pointer; margin-top: 8px;
+        }
+        .btn:active { opacity: .85; transform: scale(0.98); }
+        .btn:disabled { opacity: .45; }
+        .btn-green { background: #31b545; color: #fff; }
+        .btn-orange { background: #f57c00; color: #fff; }
+        .btn-outline { background: transparent; border: 1.5px solid #31b545; color: #31b545; }
+        .btn-small { padding: 11px; font-size: 14px; }
+
+        /* ─── BOTTOM SHEET ─── */
+        .sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 900; display: none; }
+        .sheet-overlay.open { display: block; }
+        .bottom-sheet {
+            position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000;
+            max-height: 92vh; overflow-y: auto;
+            background: var(--tg-theme-bg-color);
+            border-radius: 16px 16px 0 0;
+            padding: 16px 14px calc(22px + env(safe-area-inset-bottom));
+            transform: translateY(100%); transition: transform 0.25s ease;
+        }
+        .bottom-sheet.open { transform: translateY(0); }
+        .sheet-handle { width: 40px; height: 4px; background: rgba(0,0,0,0.15); border-radius: 2px; margin: 0 auto 14px; }
+        .sheet-title { font-weight: 800; font-size: 18px; text-align: center; }
+        .sheet-sub { text-align: center; color: var(--tg-theme-hint-color); font-size: 13px; margin: 3px 0 14px; }
+
+        .field-label {
+            display: block; font-size: 12px; color: var(--tg-theme-hint-color); font-weight: 600;
+            margin: 12px 0 6px; text-transform: uppercase; letter-spacing: .3px;
+        }
+        .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+        .chip {
+            flex: 1 0 auto; padding: 10px 8px; border-radius: 10px; text-align: center;
+            border: 1.5px solid rgba(0,0,0,0.15); background: transparent; color: var(--tg-theme-text-color);
+            font-size: 13px; font-weight: 600; cursor: pointer;
+        }
+        .chip b { display: block; font-size: 17px; margin-top: 2px; }
+        .chip.active { border-color: #31b545; background: rgba(49,181,69,0.12); color: #31b545; }
+        .chip:disabled { opacity: .4; }
+
+        .stepper { display: flex; align-items: center; gap: 10px; }
+        .stepper button {
+            width: 54px; height: 54px; border-radius: 14px; border: none; flex: none;
+            background: var(--tg-theme-secondary-bg-color); color: var(--tg-theme-text-color);
+            font-size: 28px; font-weight: 600; cursor: pointer;
+        }
+        .stepper button:active { opacity: .6; }
+        .stepper input { text-align: center; font-size: 26px; font-weight: 800; padding: 10px; }
+        .unit-lbl { text-align: center; color: var(--tg-theme-hint-color); font-size: 13px; margin-top: 6px; }
+
+        .dest-row { display: flex; gap: 8px; }
+        .dest-row .btn { margin-top: 0; }
+
+        /* ─── TOAST ─── */
+        .toast {
+            position: fixed; bottom: 82px; left: 12px; right: 12px; z-index: 9999;
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 12px 16px; border-radius: 14px; color: #fff; font-size: 14px; font-weight: 600;
+            animation: fadeIn 0.2s ease; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+        }
+        .toast button { background: rgba(255,255,255,0.25); color: #fff; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+
+        /* ─── SKELETON ─── */
+        .skeleton {
+            background: linear-gradient(90deg, var(--tg-theme-secondary-bg-color) 25%, rgba(255,255,255,0.08) 50%, var(--tg-theme-secondary-bg-color) 75%);
+            background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 10px; height: 52px; margin-bottom: 8px;
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        .preview-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,0.06); font-size: 14px; gap: 8px; }
+        .preview-row small { color: var(--tg-theme-hint-color); }
+        .new-tag { background: rgba(49,181,69,0.15); color: #31b545; border-radius: 8px; padding: 1px 6px; font-size: 11px; font-weight: 700; margin-left: 4px; }
+    </style>
+</head>
+<body>
+
+<h3>📦 Склад</h3>
+
+<!-- ─── ЗАЛИШКИ ─── -->
+<div id="view-stock">
+    <input type="text" id="search" placeholder="Пошук позиції..." autocomplete="off" oninput="renderStock()">
+    <div class="loc-tabs" id="loc-tabs"></div>
+    <div id="stock-list"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+</div>
+
+<!-- ─── ІСТОРІЯ ─── -->
+<div id="view-history" style="display:none">
+    <div class="card" id="history-list"></div>
+</div>
+
+<!-- ─── РОЗШИРЕНІ (stock_admin) ─── -->
+<div id="view-admin" style="display:none">
+    <div class="card" style="padding:14px">
+        <label class="field-label" style="margin-top:0">Склад</label>
+        <div class="chips" id="adm-loc-chips"></div>
+    </div>
+
+    <div class="card" style="padding:14px">
+        <div style="font-weight:700; margin-bottom:6px;" id="rcpt-title">＋ Прийшло на склад</div>
+        <label class="field-label">Позиція</label>
+        <select id="rcpt-item" onchange="onRcptItem()"></select>
+        <label class="field-label">Скільки прийшло</label>
+        <div class="stepper">
+            <button onclick="stepRcpt(-1)">−</button>
+            <input type="text" id="rcpt-qty" inputmode="decimal" value="1">
+            <button onclick="stepRcpt(1)">+</button>
+        </div>
+        <div class="unit-lbl" id="rcpt-unit"></div>
+        <button class="btn btn-green" id="rcpt-btn" onclick="doAdminReceipt()">＋ Додати</button>
+    </div>
+
+    <div class="card" style="padding:14px">
+        <div style="font-weight:700; margin-bottom:6px;" id="new-title">➕ Нова позиція</div>
+        <label class="field-label">Назва (як записано на складі)</label>
+        <input type="text" id="new-name" placeholder="напр. Імбир чай" autocomplete="off">
+        <label class="field-label">Одиниця</label>
+        <div class="chips" id="new-unit-chips">
+            <button class="chip active" data-unit="кор" onclick="pickNewUnit('кор')">Коробки</button>
+            <button class="chip" data-unit="кг" onclick="pickNewUnit('кг')">Кілограми</button>
+        </div>
+        <label class="field-label">Скільки зараз (можна 0)</label>
+        <input type="number" id="new-qty" inputmode="decimal" placeholder="0" min="0" step="any">
+        <label class="field-label">Мінімум для замовлення (необов'язково)</label>
+        <input type="number" id="new-min" inputmode="decimal" placeholder="напр. 5" min="0" step="any">
+        <button class="btn btn-green" id="new-btn" onclick="createItem()">Додати позицію</button>
+    </div>
+
+    <div class="card" style="padding:14px">
+        <div style="font-weight:700; margin-bottom:6px;">📋 Вставити список залишків</div>
+        <div style="color:var(--tg-theme-hint-color); font-size:13px; margin-bottom:6px;" id="imp-hint">Рядки виду «Груша 2» або «Ягода смородини 127 кг». Залишки на вибраному складі стануть рівно такими; нові позиції створяться самі.</div>
+        <textarea id="imp-text" placeholder="Грейпфрут 44&#10;Імбир чай 6&#10;Ягода смородини 127 кг"></textarea>
+        <button class="btn btn-outline" onclick="importPreview()">Перевірити</button>
+        <div id="imp-preview"></div>
+    </div>
+</div>
+
+<div class="bottom-nav" id="bottom-nav">
+    <button class="nav-btn active" id="nav-stock" onclick="showView('stock')">📦 Залишки</button>
+    <button class="nav-btn" id="nav-history" onclick="showView('history')">🕘 Історія</button>
+    <button class="nav-btn" id="nav-admin" onclick="showView('admin')" style="display:none">⚙️ Ще</button>
+</div>
+
+<!-- ─── ШТОРКА ДІЙ ─── -->
+<div class="sheet-overlay" id="sheet-overlay" onclick="closeSheet()"></div>
+<div class="bottom-sheet" id="bottom-sheet"></div>
+
+<script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    const params    = new URLSearchParams(window.location.search);
+    const managerId = params.get('manager_id');
+    const apiUrl    = decodeURIComponent(params.get('api_url') || '');
+
+    let locations = [];      // [{id, code, name}]
+    let items     = [];      // [{id, name, unit, min_qty, balances:{locId: qty}, total, low, cover_days}]
+    let canAdmin  = false;
+    let undoMinutes = 30;
+    let activeLoc = 'all';   // 'all' | id місця
+    let sheet     = null;    // {item, src, qty, mode:'main'|'receipt'|'count'}
+    let newUnit   = 'кор';
+    let admLoc    = null;    // склад, обраний у «Ще»: на нього йдуть і «Прийшло», і нова позиція, і список
+    let busy      = false;
+
+    // ─── HELPERS ─────────────────────────────────────
+    function showToast(msg, type = 'success', undoId = null) {
+        document.querySelectorAll('.toast').forEach(t => t.remove());
+        const t = document.createElement('div');
+        t.className = 'toast';
+        t.style.background = type === 'success' ? '#31b545' : '#e53935';
+        const span = document.createElement('span');
+        span.textContent = msg;
+        t.appendChild(span);
+        if (undoId) {
+            const b = document.createElement('button');
+            b.textContent = '↩ Скасувати';
+            b.onclick = () => { t.remove(); undoMove(undoId); };
+            t.appendChild(b);
+        }
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), undoId ? 7000 : 2800);
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+        }[ch]));
+    }
+
+    async function apiGet(path) {
+        const r = await fetch(`${apiUrl}${path}`);
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || r.status);
+        return data;
+    }
+
+    async function apiPost(path, body) {
+        const r = await fetch(`${apiUrl}${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ manager_id: managerId, ...body }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || r.status);
+        return data;
+    }
+
+    const haptic = (kind = 'light') => { try { tg.HapticFeedback.impactOccurred(kind); } catch (e) {} };
+    const fmt = n => String(Math.round(Number(n || 0) * 1000) / 1000).replace('.', ',');
+    const locName = id => (locations.find(l => l.id === Number(id)) || {}).name || '';
+    const shortLoc = name => name.replace(' склад', '');
+    const bal = (item, locId) => Number(item.balances[String(locId)] || 0);
+
+    // ─── ЗАВАНТАЖЕННЯ ────────────────────────────────
+    async function loadStock() {
+        const data = await apiGet(`/api/stock?manager_id=${managerId}`);
+        locations = data.locations;
+        items = data.items;
+        canAdmin = data.can_admin;
+        undoMinutes = data.undo_minutes || 30;
+        document.getElementById('nav-admin').style.display = canAdmin ? '' : 'none';
+        if (admLoc === null && locations.length) admLoc = locations[0].id;
+        renderTabs();
+        renderStock();
+        renderAdmin();
+    }
+
+    // ─── РЕНДЕР ЗАЛИШКІВ ─────────────────────────────
+    function renderTabs() {
+        const tabs = [...locations, { id: 'all', name: 'Усі' }];   // Гараж · Ближній · Дальній · Усі
+        document.getElementById('loc-tabs').innerHTML = tabs.map(l => {
+            const count = l.id === 'all' ? items.filter(i => i.total > 0).length
+                                          : items.filter(i => bal(i, l.id) > 0).length;
+            return `<button class="loc-tab ${String(activeLoc) === String(l.id) ? 'active' : ''}"
+                        onclick="setLoc('${l.id}')">${escapeHtml(shortLoc(l.name))}<small>${count}</small></button>`;
+        }).join('');
+    }
+
+    function setLoc(id) {
+        activeLoc = id === 'all' ? 'all' : Number(id);
+        haptic('light');
+        renderTabs();
+        renderStock();
+    }
+
+    function renderStock() {
+        const q = document.getElementById('search').value.trim().toLowerCase();
+        const box = document.getElementById('stock-list');
+        let list = items.filter(i => !q || i.name.toLowerCase().includes(q));
+        if (activeLoc !== 'all') {
+            // на конкретному складі — те, що там є (при пошуку — усі збіги, щоб можна було «прийшло»)
+            list = list.filter(i => bal(i, activeLoc) > 0 || q);
+        }
+        if (!list.length) {
+            box.innerHTML = `<div class="hint">${q ? 'Нічого не знайдено' : 'Тут порожньо'}</div>`;
+            return;
+        }
+        box.innerHTML = `<div class="card fade-in">` + list.map(i => {
+            const qty = activeLoc === 'all' ? i.total : bal(i, activeLoc);
+            const sub = activeLoc === 'all'
+                ? locations.map(l => `${escapeHtml(shortLoc(l.name)[0])} ${fmt(bal(i, l.id))}`).join(' · ')
+                : (i.total !== qty ? `Усього ${fmt(i.total)} ${i.unit}` : '');
+            const lowChip = i.low ? '<span class="low-chip">мало</span>' : '';
+            return `<div class="item ${qty === 0 ? 'zero' : ''}" onclick="openSheet(${i.id})">
+                <div class="item-name">${escapeHtml(i.name)}${lowChip}${sub ? `<small>${sub}</small>` : ''}</div>
+                <div class="item-qty">${fmt(qty)}<small>${i.unit}</small></div>
+            </div>`;
+        }).join('') + `</div>`;
+    }
+
+    // ─── ШТОРКА ДІЙ ──────────────────────────────────
+    function bestSource(item) {
+        if (activeLoc !== 'all' && bal(item, activeLoc) > 0) return activeLoc;
+        let best = locations[0].id;
+        locations.forEach(l => { if (bal(item, l.id) > bal(item, best)) best = l.id; });
+        return best;
+    }
+
+    function openSheet(itemId) {
+        const item = items.find(i => i.id === itemId);
+        if (!item) return;
+        haptic('light');
+        sheet = { item, src: bestSource(item), qty: 1, mode: 'main' };
+        renderSheet();
+        document.getElementById('sheet-overlay').classList.add('open');
+        document.getElementById('bottom-sheet').classList.add('open');
+    }
+
+    function closeSheet() {
+        document.getElementById('sheet-overlay').classList.remove('open');
+        document.getElementById('bottom-sheet').classList.remove('open');
+        sheet = null;
+    }
+
+    function stepOf(item) { return item.unit === 'кг' ? 0.5 : 1; }
+
+    function renderSheet() {
+        if (!sheet) return;
+        const { item, src, mode } = sheet;
+        const have = bal(item, src);
+        const srcChips = locations.map(l => `
+            <button class="chip ${l.id === src ? 'active' : ''}" onclick="setSrc(${l.id})">
+                ${escapeHtml(shortLoc(l.name))}<b>${fmt(bal(item, l.id))}</b>
+            </button>`).join('');
+
+        let body = '';
+        if (mode === 'main') {
+            const dests = locations.filter(l => l.id !== src);
+            body = `
+                <label class="field-label">Скільки</label>
+                <div class="stepper">
+                    <button onclick="stepQty(-1)">−</button>
+                    <input type="text" id="qty-input" inputmode="decimal" value="${fmt(sheet.qty)}" oninput="sheet.qty = parseQty(this.value)">
+                    <button onclick="stepQty(1)">+</button>
+                </div>
+                <div class="unit-lbl">${item.unit === 'кг' ? 'кілограм' : 'коробок'}</div>
+
+                <button class="btn btn-orange" onclick="doWork()" ${have <= 0 ? 'disabled' : ''}>🔥 В роботу</button>
+                <label class="field-label">Перенести в…</label>
+                <div class="dest-row">
+                    ${dests.map(l => `<button class="btn btn-green btn-small" onclick="doTransfer(${l.id})" ${have <= 0 ? 'disabled' : ''}>➡️ ${escapeHtml(shortLoc(l.name))}</button>`).join('')}
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-top:10px;">
+                    <button class="link-btn" onclick="setMode('receipt')">＋ Прийшло на склад</button>
+                    <button class="link-btn" onclick="setMode('count')">✎ Перерахував</button>
+                </div>`;
+        } else if (mode === 'receipt') {
+            body = `
+                <label class="field-label">Скільки прийшло на «${escapeHtml(locName(src))}»</label>
+                <div class="stepper">
+                    <button onclick="stepQty(-1)">−</button>
+                    <input type="text" id="qty-input" inputmode="decimal" value="${fmt(sheet.qty)}" oninput="sheet.qty = parseQty(this.value)">
+                    <button onclick="stepQty(1)">+</button>
+                </div>
+                <button class="btn btn-green" onclick="doReceipt()">＋ Додати на «${escapeHtml(shortLoc(locName(src)))}»</button>
+                <button class="link-btn" style="width:100%" onclick="setMode('main')">← Назад</button>`;
+        } else {
+            body = `
+                <label class="field-label">Скільки насправді зараз на «${escapeHtml(locName(src))}»</label>
+                <input type="text" id="qty-input" inputmode="decimal" value="${fmt(have)}" oninput="sheet.qty = parseQty(this.value)" style="text-align:center; font-size:26px; font-weight:800;">
+                <button class="btn btn-green" onclick="doCount()">✓ Зберегти залишок</button>
+                <button class="link-btn" style="width:100%" onclick="setMode('main')">← Назад</button>`;
+        }
+
+        document.getElementById('bottom-sheet').innerHTML = `
+            <div class="sheet-handle"></div>
+            <div class="sheet-title">${escapeHtml(item.name)}</div>
+            <div class="sheet-sub">Усього ${fmt(item.total)} ${item.unit}${item.min_qty != null ? ` · мінімум ${fmt(item.min_qty)}` : ''}</div>
+            <label class="field-label" style="margin-top:0">${mode === 'receipt' ? 'Куди' : mode === 'count' ? 'Де рахували' : 'Звідки беремо'}</label>
+            <div class="chips">${srcChips}</div>
+            ${body}`;
+    }
+
+    function parseQty(v) {
+        const n = parseFloat(String(v).replace(',', '.'));
+        return isNaN(n) ? 0 : n;
+    }
+
+    function setSrc(id) {
+        sheet.src = id;
+        if (sheet.mode === 'main') sheet.qty = Math.min(sheet.qty, Math.max(bal(sheet.item, id), stepOf(sheet.item))) || 1;
+        haptic('light');
+        renderSheet();
+    }
+
+    function setMode(m) {
+        sheet.mode = m;
+        sheet.qty = m === 'count' ? bal(sheet.item, sheet.src) : 1;
+        renderSheet();
+    }
+
+    function stepQty(dir) {
+        const step = stepOf(sheet.item);
+        sheet.qty = Math.max(0, Math.round((sheet.qty + dir * step) * 1000) / 1000);
+        document.getElementById('qty-input').value = fmt(sheet.qty);
+        haptic('light');
+    }
+
+    // ─── ДІЇ ─────────────────────────────────────────
+    async function runAction(path, body, okText) {
+        if (busy) return;
+        busy = true;
+        try {
+            const res = await apiPost(path, body);
+            haptic('medium');
+            closeSheet();
+            showToast(okText, 'success', res.id || null);
+            await loadStock();
+            if (document.getElementById('view-history').style.display !== 'none') loadHistory();
+        } catch (e) {
+            haptic('medium');
+            showToast(e.message || 'Помилка', 'error');
+        } finally { busy = false; }
+    }
+
+    function qtyOrWarn() {
+        if (!(sheet.qty > 0)) { showToast('Вкажіть кількість', 'error'); return null; }
+        return sheet.qty;
+    }
+
+    function doWork() {
+        const q = qtyOrWarn(); if (q === null) return;
+        const { item, src } = sheet;
+        runAction('/api/stock/move', { kind: 'to_work', item_id: item.id, qty: q, from_loc: src },
+                  `🔥 В роботу: ${item.name} ${fmt(q)} ${item.unit}`);
+    }
+
+    function doTransfer(dest) {
+        const q = qtyOrWarn(); if (q === null) return;
+        const { item, src } = sheet;
+        runAction('/api/stock/move', { kind: 'transfer', item_id: item.id, qty: q, from_loc: src, to_loc: dest },
+                  `➡️ ${item.name} ${fmt(q)} ${item.unit} → ${shortLoc(locName(dest))}`);
+    }
+
+    function doReceipt() {
+        const q = qtyOrWarn(); if (q === null) return;
+        const { item, src } = sheet;
+        runAction('/api/stock/move', { kind: 'receipt', item_id: item.id, qty: q, to_loc: src },
+                  `＋ ${item.name} ${fmt(q)} ${item.unit} на «${shortLoc(locName(src))}»`);
+    }
+
+    function doCount() {
+        const { item, src, qty } = sheet;
+        runAction('/api/stock/count', { item_id: item.id, location_id: src, qty },
+                  `✎ ${item.name} на «${shortLoc(locName(src))}»: ${fmt(qty)} ${item.unit}`);
+    }
+
+    async function undoMove(id) {
+        try {
+            await apiPost('/api/stock/undo', { move_id: id });
+            haptic('medium');
+            showToast('↩ Скасовано');
+            await loadStock();
+            if (document.getElementById('view-history').style.display !== 'none') loadHistory();
+        } catch (e) { showToast(e.message || 'Не вдалось скасувати', 'error'); }
+    }
+
+    // ─── ІСТОРІЯ ─────────────────────────────────────
+    let me = null;
+
+    function moveText(m) {
+        const q = `${fmt(m.qty)} ${m.unit}`;
+        switch (m.kind) {
+            case 'transfer': return `<b>${escapeHtml(m.item)}</b> ${q}: ${escapeHtml(shortLoc(m.from || ''))} → ${escapeHtml(shortLoc(m.to || ''))}`;
+            case 'to_work':  return `🔥 В роботу <b>${escapeHtml(m.item)}</b> ${q} (${escapeHtml(shortLoc(m.from || ''))})`;
+            case 'writeoff': return `🗑 Списано <b>${escapeHtml(m.item)}</b> ${q} (${escapeHtml(shortLoc(m.from || ''))})`;
+            case 'receipt':  return `＋ Прийшло <b>${escapeHtml(m.item)}</b> ${q} → ${escapeHtml(shortLoc(m.to || ''))}`;
+            case 'adjust':   return `✎ Перерахунок <b>${escapeHtml(m.item)}</b> ${m.to ? '+' : '−'}${q} (${escapeHtml(shortLoc(m.to || m.from || ''))})`;
+            case 'undo':     return `↩ Скасування: <b>${escapeHtml(m.item)}</b> ${q}`;
+            default:         return `<b>${escapeHtml(m.item)}</b> ${q}`;
+        }
+    }
+
+    function canUndo(m) {
+        if (m.undone || m.kind === 'undo') return false;
+        if (canAdmin) return true;
+        if (m.user_id !== me) return false;
+        return (Date.now() - new Date(m.ts).getTime()) < undoMinutes * 60000;
+    }
+
+    async function loadHistory() {
+        const box = document.getElementById('history-list');
+        if (!box.innerHTML.trim()) box.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
+        try {
+            const data = await apiGet(`/api/stock/history?manager_id=${managerId}&limit=80`);
+            me = data.me;
+            if (!data.moves.length) { box.innerHTML = '<div class="hint">Поки що жодної дії</div>'; return; }
+            box.className = 'card fade-in';
+            box.innerHTML = data.moves.map(m => `
+                <div class="move ${m.undone ? 'undone' : ''}">
+                    <div class="move-main">
+                        <div class="move-text">${moveText(m)}</div>
+                        <div class="move-meta">${escapeHtml(m.user)} · ${escapeHtml(m.at)}${m.undone ? ' · скасовано' : ''}${m.comment && m.kind !== 'undo' ? ' · ' + escapeHtml(m.comment) : ''}</div>
+                    </div>
+                    ${canUndo(m) ? `<button class="undo-btn" onclick="undoMove(${m.id})">↩</button>` : ''}
+                </div>`).join('');
+        } catch (e) {
+            box.innerHTML = `<div class="hint">Помилка завантаження</div>`;
+        }
+    }
+
+    // ─── НАВІГАЦІЯ ───────────────────────────────────
+    function showView(name) {
+        ['stock', 'history', 'admin'].forEach(v => {
+            document.getElementById(`view-${v}`).style.display = v === name ? '' : 'none';
+            document.getElementById(`nav-${v}`).classList.toggle('active', v === name);
+        });
+        haptic('light');
+        if (name === 'history') loadHistory();
+        if (name === 'admin') renderAdmin();
+    }
+
+    // ─── РОЗШИРЕНІ ───────────────────────────────────
+    // Один обраний склад (admLoc) керує всією вкладкою: «Прийшло», нова позиція, список залишків.
+    function renderAdmin() {
+        if (!canAdmin || admLoc === null) return;
+        const nm = shortLoc(locName(admLoc));
+        document.getElementById('adm-loc-chips').innerHTML = locations.map(l =>
+            `<button class="chip ${l.id === admLoc ? 'active' : ''}" onclick="pickAdmLoc(${l.id})">${escapeHtml(shortLoc(l.name))}</button>`).join('');
+        document.getElementById('rcpt-title').textContent = `＋ Прийшло на «${nm}»`;
+        document.getElementById('rcpt-btn').textContent = `＋ Додати на «${nm}»`;
+        document.getElementById('new-title').textContent = `➕ Нова позиція на «${nm}»`;
+        document.getElementById('new-btn').textContent = `Додати позицію на «${nm}»`;
+        const sel = document.getElementById('rcpt-item');
+        const keep = sel.value;
+        sel.innerHTML = items.map(i =>
+            `<option value="${i.id}">${escapeHtml(i.name)} — тут ${fmt(bal(i, admLoc))} ${i.unit}</option>`).join('');
+        if (keep && items.some(i => String(i.id) === keep)) sel.value = keep;
+        onRcptItem();
+    }
+
+    function pickAdmLoc(id) {
+        admLoc = id;
+        document.getElementById('imp-preview').innerHTML = '';
+        haptic('light');
+        renderAdmin();
+    }
+
+    function rcptItem() { return items.find(i => String(i.id) === document.getElementById('rcpt-item').value); }
+    function onRcptItem() {
+        const it = rcptItem();
+        document.getElementById('rcpt-unit').textContent = it ? (it.unit === 'кг' ? 'кілограм' : 'коробок') : '';
+    }
+    function stepRcpt(dir) {
+        const it = rcptItem(); if (!it) return;
+        const inp = document.getElementById('rcpt-qty');
+        const step = it.unit === 'кг' ? 0.5 : 1;
+        inp.value = fmt(Math.max(0, Math.round((parseQty(inp.value) + dir * step) * 1000) / 1000));
+        haptic('light');
+    }
+
+    async function doAdminReceipt() {
+        const it = rcptItem();
+        const q = parseQty(document.getElementById('rcpt-qty').value);
+        if (!it) { showToast('Оберіть позицію', 'error'); return; }
+        if (!(q > 0)) { showToast('Вкажіть кількість', 'error'); return; }
+        await runAction('/api/stock/move', { kind: 'receipt', item_id: it.id, qty: q, to_loc: admLoc },
+                        `＋ ${it.name} ${fmt(q)} ${it.unit} на «${shortLoc(locName(admLoc))}»`);
+        document.getElementById('rcpt-qty').value = '1';
+    }
+
+    function pickNewUnit(u) {
+        newUnit = u;
+        document.querySelectorAll('#new-unit-chips .chip').forEach(c => c.classList.toggle('active', c.dataset.unit === u));
+        haptic('light');
+    }
+
+    async function createItem() {
+        const name = document.getElementById('new-name').value.trim();
+        if (name.length < 2) { showToast('Вкажіть назву', 'error'); return; }
+        try {
+            await apiPost('/api/stock/item', {
+                name, unit: newUnit, location_id: admLoc,
+                qty: document.getElementById('new-qty').value || 0,
+                min_qty: document.getElementById('new-min').value || null,
+            });
+            haptic('medium');
+            showToast(`Додано: ${name}`);
+            ['new-name', 'new-qty', 'new-min'].forEach(id => document.getElementById(id).value = '');
+            await loadStock();
+        } catch (e) { showToast(e.message || 'Помилка', 'error'); }
+    }
+
+    let importRows = null;
+    async function importPreview() {
+        const text = document.getElementById('imp-text').value;
+        if (!text.trim()) { showToast('Вставте список', 'error'); return; }
+        try {
+            const res = await apiPost('/api/stock/import', { location_id: admLoc, text, apply: false });
+            importRows = res.rows;
+            const rows = res.rows.map(r => `
+                <div class="preview-row">
+                    <span>${escapeHtml(r.name)}${r.new ? '<span class="new-tag">нова</span>' : ''}</span>
+                    <span>${r.new ? '' : `<small>${fmt(r.current)} →</small> `}<b>${fmt(r.target)} ${r.unit}</b></span>
+                </div>`).join('');
+            const skipped = res.skipped.length
+                ? `<div style="color:var(--tg-theme-hint-color); font-size:12px; margin-top:8px;">Пропущено рядків: ${res.skipped.length}</div>` : '';
+            document.getElementById('imp-preview').innerHTML = res.rows.length
+                ? `<div style="margin-top:12px">${rows}${skipped}</div>
+                   <button class="btn btn-green" onclick="importApply()">Застосувати для «${escapeHtml(shortLoc(locName(admLoc)))}»</button>`
+                : '<div class="hint">Не знайшов жодного рядка «назва кількість»</div>';
+        } catch (e) { showToast(e.message || 'Помилка', 'error'); }
+    }
+
+    async function importApply() {
+        try {
+            await apiPost('/api/stock/import', { location_id: admLoc, text: document.getElementById('imp-text').value, apply: true });
+            haptic('medium');
+            showToast('Залишки оновлено');
+            document.getElementById('imp-text').value = '';
+            document.getElementById('imp-preview').innerHTML = '';
+            await loadStock();
+        } catch (e) { showToast(e.message || 'Помилка', 'error'); }
+    }
+
+    // ─── СТАРТ ───────────────────────────────────────
+    loadStock().catch(e => {
+        document.getElementById('stock-list').innerHTML =
+            `<div class="hint">${e.message === 'forbidden' ? 'Немає доступу до складу' : 'Не вдалось завантажити склад'}</div>`;
+    });
+</script>
+</body>
+</html>
