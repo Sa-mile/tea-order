@@ -164,7 +164,7 @@
 
         /* ─── TOAST ─── */
         .toast {
-            position: fixed; bottom: 82px; left: 12px; right: 12px; z-index: 9999;
+            position: fixed; top: 10px; left: 12px; right: 12px; z-index: 9999;
             display: flex; align-items: center; justify-content: space-between; gap: 10px;
             padding: 12px 16px; border-radius: 14px; color: #fff; font-size: 14px; font-weight: 600;
             animation: fadeIn 0.2s ease; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
@@ -178,9 +178,13 @@
         }
         @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
-        .preview-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,0.06); font-size: 14px; gap: 8px; }
-        .preview-row small { color: var(--tg-theme-hint-color); }
-        .new-tag { background: rgba(49,181,69,0.15); color: #31b545; border-radius: 8px; padding: 1px 6px; font-size: 11px; font-weight: 700; margin-left: 4px; }
+        .result { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color); font-size: 14px; line-height: 1.5; text-align: center; }
+        .result.bad { color: #e53935; font-weight: 600; }
+        .stepper.small button { width: 44px; height: 44px; font-size: 22px; }
+        .stepper.small input { font-size: 20px; padding: 8px; }
+        .group-title { color: var(--tg-theme-hint-color); font-size: 13px; font-weight: 600; margin: 4px 2px 8px; }
+        .search-row { display: flex; gap: 8px; }
+        .add-btn { flex: none; width: 48px; border: none; border-radius: 10px; background: #31b545; color: #fff; font-size: 26px; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -189,7 +193,10 @@
 
 <!-- ─── ЗАЛИШКИ ─── -->
 <div id="view-stock">
-    <input type="text" id="search" placeholder="Пошук позиції..." autocomplete="off" oninput="renderStock()">
+    <div class="search-row">
+        <input type="text" id="search" placeholder="Пошук позиції..." autocomplete="off" oninput="renderStock()">
+        <button class="add-btn" id="add-btn" onclick="openNewItem()" aria-label="Нова позиція" style="display:none">＋</button>
+    </div>
     <div class="loc-tabs" id="loc-tabs"></div>
     <div id="stock-list"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
 </div>
@@ -199,56 +206,9 @@
     <div class="card" id="history-list"></div>
 </div>
 
-<!-- ─── РОЗШИРЕНІ (stock_admin) ─── -->
-<div id="view-admin" style="display:none">
-    <div class="card" style="padding:14px">
-        <label class="field-label" style="margin-top:0">Склад</label>
-        <div class="chips" id="adm-loc-chips"></div>
-    </div>
-
-    <div class="card" style="padding:14px">
-        <div style="font-weight:700; margin-bottom:6px;" id="rcpt-title">＋ Прийшло на склад</div>
-        <label class="field-label">Позиція</label>
-        <select id="rcpt-item" onchange="onRcptItem()"></select>
-        <label class="field-label">Скільки прийшло</label>
-        <div class="stepper">
-            <button onclick="stepRcpt(-1)">−</button>
-            <input type="text" id="rcpt-qty" inputmode="decimal" value="1">
-            <button onclick="stepRcpt(1)">+</button>
-        </div>
-        <div class="unit-lbl" id="rcpt-unit"></div>
-        <button class="btn btn-green" id="rcpt-btn" onclick="doAdminReceipt()">＋ Додати</button>
-    </div>
-
-    <div class="card" style="padding:14px">
-        <div style="font-weight:700; margin-bottom:6px;" id="new-title">➕ Нова позиція</div>
-        <label class="field-label">Назва (як записано на складі)</label>
-        <input type="text" id="new-name" placeholder="напр. Імбир чай" autocomplete="off">
-        <label class="field-label">Одиниця</label>
-        <div class="chips" id="new-unit-chips">
-            <button class="chip active" data-unit="кор" onclick="pickNewUnit('кор')">Коробки</button>
-            <button class="chip" data-unit="кг" onclick="pickNewUnit('кг')">Кілограми</button>
-        </div>
-        <label class="field-label">Скільки зараз (можна 0)</label>
-        <input type="number" id="new-qty" inputmode="decimal" placeholder="0" min="0" step="any">
-        <label class="field-label">Мінімум для замовлення (необов'язково)</label>
-        <input type="number" id="new-min" inputmode="decimal" placeholder="напр. 5" min="0" step="any">
-        <button class="btn btn-green" id="new-btn" onclick="createItem()">Додати позицію</button>
-    </div>
-
-    <div class="card" style="padding:14px">
-        <div style="font-weight:700; margin-bottom:6px;">📋 Вставити список залишків</div>
-        <div style="color:var(--tg-theme-hint-color); font-size:13px; margin-bottom:6px;" id="imp-hint">Рядки виду «Груша 2» або «Ягода смородини 127 кг». Залишки на вибраному складі стануть рівно такими; нові позиції створяться самі.</div>
-        <textarea id="imp-text" placeholder="Грейпфрут 44&#10;Імбир чай 6&#10;Ягода смородини 127 кг"></textarea>
-        <button class="btn btn-outline" onclick="importPreview()">Перевірити</button>
-        <div id="imp-preview"></div>
-    </div>
-</div>
-
 <div class="bottom-nav" id="bottom-nav">
     <button class="nav-btn active" id="nav-stock" onclick="showView('stock')">📦 Залишки</button>
     <button class="nav-btn" id="nav-history" onclick="showView('history')">🕘 Історія</button>
-    <button class="nav-btn" id="nav-admin" onclick="showView('admin')" style="display:none">⚙️ Ще</button>
 </div>
 
 <!-- ─── ШТОРКА ДІЙ ─── -->
@@ -267,14 +227,14 @@
     let items     = [];      // [{id, name, unit, min_qty, balances:{locId: qty}, total, low, cover_days}]
     let canAdmin  = false;
     let undoMinutes = 30;
-    let activeLoc = 'all';   // 'all' | id місця
-    let sheet     = null;    // {item, src, qty, mode:'main'|'receipt'|'count'}
+    let activeLoc = null;    // id місця | 'all'; при відкритті — Гараж
+    let sheet     = null;    // {item, src: id|null, qty, work, mode:'main'|'transfer'|'receipt'|'count'}
     let newUnit   = 'кор';
-    let admLoc    = null;    // склад, обраний у «Ще»: на нього йдуть і «Прийшло», і нова позиція, і список
+    let newLoc    = null;
     let busy      = false;
 
     // ─── HELPERS ─────────────────────────────────────
-    function showToast(msg, type = 'success', undoId = null) {
+    function showToast(msg, type = 'success', undoIds = null) {
         document.querySelectorAll('.toast').forEach(t => t.remove());
         const t = document.createElement('div');
         t.className = 'toast';
@@ -282,14 +242,14 @@
         const span = document.createElement('span');
         span.textContent = msg;
         t.appendChild(span);
-        if (undoId) {
+        if (undoIds) {
             const b = document.createElement('button');
             b.textContent = '↩ Скасувати';
-            b.onclick = () => { t.remove(); undoMove(undoId); };
+            b.onclick = () => { t.remove(); undoMove(undoIds); };
             t.appendChild(b);
         }
         document.body.appendChild(t);
-        setTimeout(() => t.remove(), undoId ? 7000 : 2800);
+        setTimeout(() => t.remove(), undoIds ? 7000 : 2800);
     }
 
     function escapeHtml(value) {
@@ -320,6 +280,7 @@
     const fmt = n => String(Math.round(Number(n || 0) * 1000) / 1000).replace('.', ',');
     const locName = id => (locations.find(l => l.id === Number(id)) || {}).name || '';
     const shortLoc = name => name.replace(' склад', '');
+    const garage = () => locations.find(l => l.code === 'garage') || locations[0];
     const bal = (item, locId) => Number(item.balances[String(locId)] || 0);
 
     // ─── ЗАВАНТАЖЕННЯ ────────────────────────────────
@@ -329,11 +290,10 @@
         items = data.items;
         canAdmin = data.can_admin;
         undoMinutes = data.undo_minutes || 30;
-        document.getElementById('nav-admin').style.display = canAdmin ? '' : 'none';
-        if (admLoc === null && locations.length) admLoc = locations[0].id;
+        document.getElementById('add-btn').style.display = canAdmin ? '' : 'none';
+        if (activeLoc === null) activeLoc = garage().id;
         renderTabs();
         renderStock();
-        renderAdmin();
     }
 
     // ─── РЕНДЕР ЗАЛИШКІВ ─────────────────────────────
@@ -358,15 +318,11 @@
         const q = document.getElementById('search').value.trim().toLowerCase();
         const box = document.getElementById('stock-list');
         let list = items.filter(i => !q || i.name.toLowerCase().includes(q));
-        if (activeLoc !== 'all') {
-            // на конкретному складі — те, що там є (при пошуку — усі збіги, щоб можна було «прийшло»)
-            list = list.filter(i => bal(i, activeLoc) > 0 || q);
-        }
         if (!list.length) {
-            box.innerHTML = `<div class="hint">${q ? 'Нічого не знайдено' : 'Тут порожньо'}</div>`;
+            box.innerHTML = `<div class="hint">${q ? 'Нічого не знайдено' : 'Позицій ще немає'}</div>`;
             return;
         }
-        box.innerHTML = `<div class="card fade-in">` + list.map(i => {
+        const row = i => {
             const qty = activeLoc === 'all' ? i.total : bal(i, activeLoc);
             const sub = activeLoc === 'all'
                 ? locations.map(l => `${escapeHtml(shortLoc(l.name)[0])} ${fmt(bal(i, l.id))}`).join(' · ')
@@ -376,25 +332,29 @@
                 <div class="item-name">${escapeHtml(i.name)}${lowChip}${sub ? `<small>${sub}</small>` : ''}</div>
                 <div class="item-qty">${fmt(qty)}<small>${i.unit}</small></div>
             </div>`;
-        }).join('') + `</div>`;
+        };
+        const card = rows => rows.length ? `<div class="card fade-in">${rows.map(row).join('')}</div>` : '';
+        if (activeLoc === 'all') { box.innerHTML = card(list); return; }
+        const here = list.filter(i => bal(i, activeLoc) > 0), none = list.filter(i => bal(i, activeLoc) <= 0);
+        box.innerHTML = card(here) + (none.length ? `<div class="group-title">Немає на цьому складі</div>${card(none)}` : '');
     }
 
     // ─── ШТОРКА ДІЙ ──────────────────────────────────
-    function bestSource(item) {
-        if (activeLoc !== 'all' && bal(item, activeLoc) > 0) return activeLoc;
-        let best = locations[0].id;
-        locations.forEach(l => { if (bal(item, l.id) > bal(item, best)) best = l.id; });
-        return best;
+    // Дія залежить від місця: зі складу — «Забрати» (частина в роботу, решта в Гараж), з Гаража — «В роботу».
+    function showSheet() {
+        document.getElementById('sheet-overlay').classList.add('open');
+        document.getElementById('bottom-sheet').classList.add('open');
     }
 
     function openSheet(itemId) {
         const item = items.find(i => i.id === itemId);
         if (!item) return;
         haptic('light');
-        sheet = { item, src: bestSource(item), qty: 1, mode: 'main' };
+        // на «Усі» склад не вгадуємо — людина обирає сама, інакше спишеться не звідти
+        sheet = { item, src: activeLoc === 'all' ? null : activeLoc, qty: 1, work: 0, mode: 'main' };
+        resetQty();
         renderSheet();
-        document.getElementById('sheet-overlay').classList.add('open');
-        document.getElementById('bottom-sheet').classList.add('open');
+        showSheet();
     }
 
     function closeSheet() {
@@ -403,91 +363,145 @@
         sheet = null;
     }
 
-    function stepOf(item) { return item.unit === 'кг' ? 0.5 : 1; }
+    const stepOf = item => item.unit === 'кг' ? 0.5 : 1;
+    const round3 = n => Math.round(n * 1000) / 1000;
+    const takes  = () => sheet.mode === 'main' || sheet.mode === 'transfer';   // дії, що забирають з місця
+
+    function resetQty() {
+        const have = sheet.src === null ? 0 : bal(sheet.item, sheet.src);
+        sheet.work = 0;
+        sheet.qty = sheet.mode === 'count' ? have : takes() && have > 0 ? Math.min(1, have) : 1;
+    }
+
+    function stepper(field, small) {
+        return `<div class="stepper ${small ? 'small' : ''}">
+            <button onclick="stepQty('${field}', -1)">−</button>
+            <input type="text" id="in-${field}" inputmode="decimal" value="${fmt(sheet[field])}" oninput="setField('${field}', this.value)">
+            <button onclick="stepQty('${field}', 1)">+</button>
+        </div>`;
+    }
 
     function renderSheet() {
         if (!sheet) return;
         const { item, src, mode } = sheet;
-        const have = bal(item, src);
-        const srcChips = locations.map(l => `
+        const unit = item.unit === 'кг' ? 'кг' : 'коробок';
+        const chips = locations.map(l => `
             <button class="chip ${l.id === src ? 'active' : ''}" onclick="setSrc(${l.id})">
                 ${escapeHtml(shortLoc(l.name))}<b>${fmt(bal(item, l.id))}</b>
             </button>`).join('');
-
-        let body = '';
-        if (mode === 'main') {
-            const dests = locations.filter(l => l.id !== src);
-            body = `
-                <label class="field-label">Скільки</label>
-                <div class="stepper">
-                    <button onclick="stepQty(-1)">−</button>
-                    <input type="text" id="qty-input" inputmode="decimal" value="${fmt(sheet.qty)}" oninput="sheet.qty = parseQty(this.value)">
-                    <button onclick="stepQty(1)">+</button>
-                </div>
-                <div class="unit-lbl">${item.unit === 'кг' ? 'кілограм' : 'коробок'}</div>
-
-                <button class="btn btn-orange" onclick="doWork()" ${have <= 0 ? 'disabled' : ''}>🔥 В роботу</button>
-                <label class="field-label">Перенести в…</label>
-                <div class="dest-row">
-                    ${dests.map(l => `<button class="btn btn-green btn-small" onclick="doTransfer(${l.id})" ${have <= 0 ? 'disabled' : ''}>➡️ ${escapeHtml(shortLoc(l.name))}</button>`).join('')}
-                </div>
-                <div style="display:flex; justify-content:space-between; margin-top:10px;">
-                    <button class="link-btn" onclick="setMode('receipt')">＋ Прийшло на склад</button>
-                    <button class="link-btn" onclick="setMode('count')">✎ Перерахував</button>
-                </div>`;
+        const result = '<div class="result" id="result"></div>';
+        const back = `<button class="link-btn" style="width:100%" onclick="setMode('main')">← Назад</button>`;
+        const links = `<div style="display:flex; flex-wrap:wrap; justify-content:space-between; margin-top:8px;">
+                <button class="link-btn" onclick="setMode('receipt')">＋ Прийшло</button>
+                <button class="link-btn" onclick="setMode('count')">✎ Перерахував</button>
+                ${src !== null && bal(item, src) > 0 ? `<button class="link-btn" onclick="setMode('transfer')">⇄ Інший склад</button>` : ''}
+            </div>`;
+        let body;
+        if (src === null) {
+            body = '<div class="hint">Оберіть склад вище</div>';
         } else if (mode === 'receipt') {
-            body = `
-                <label class="field-label">Скільки прийшло на «${escapeHtml(locName(src))}»</label>
-                <div class="stepper">
-                    <button onclick="stepQty(-1)">−</button>
-                    <input type="text" id="qty-input" inputmode="decimal" value="${fmt(sheet.qty)}" oninput="sheet.qty = parseQty(this.value)">
-                    <button onclick="stepQty(1)">+</button>
-                </div>
-                <button class="btn btn-green" onclick="doReceipt()">＋ Додати на «${escapeHtml(shortLoc(locName(src)))}»</button>
-                <button class="link-btn" style="width:100%" onclick="setMode('main')">← Назад</button>`;
+            body = `<label class="field-label">Скільки прийшло, ${unit}</label>${stepper('qty')}${result}
+                <button class="btn btn-green" id="go" onclick="doReceipt()">＋ Додати</button>${back}`;
+        } else if (mode === 'count') {
+            body = `<label class="field-label">Скільки там насправді, ${unit}</label>${stepper('qty')}${result}
+                <button class="btn btn-green" id="go" onclick="doCount()">✓ Зберегти залишок</button>${back}`;
+        } else if (bal(item, src) <= 0) {
+            body = `<div class="hint">На цьому складі немає</div>${links}`;
+        } else if (mode === 'transfer') {
+            body = `<label class="field-label">Скільки перенести, ${unit}</label>${stepper('qty')}${result}
+                <label class="field-label">Куди</label>
+                <div class="dest-row">${locations.filter(l => l.id !== src).map(l =>
+                    `<button class="btn btn-green btn-small go" onclick="doTransfer(${l.id})">${escapeHtml(shortLoc(l.name))}</button>`).join('')}</div>${back}`;
+        } else if (src === garage().id) {
+            body = `<label class="field-label">Скільки, ${unit}</label>${stepper('qty')}${result}
+                <button class="btn btn-orange" id="go" onclick="doWork()">🔥 В роботу</button>${links}`;
         } else {
-            body = `
-                <label class="field-label">Скільки насправді зараз на «${escapeHtml(locName(src))}»</label>
-                <input type="text" id="qty-input" inputmode="decimal" value="${fmt(have)}" oninput="sheet.qty = parseQty(this.value)" style="text-align:center; font-size:26px; font-weight:800;">
-                <button class="btn btn-green" onclick="doCount()">✓ Зберегти залишок</button>
-                <button class="link-btn" style="width:100%" onclick="setMode('main')">← Назад</button>`;
+            body = `<label class="field-label">Забираю, ${unit}</label>${stepper('qty')}
+                <label class="field-label">З них одразу в роботу</label>${stepper('work', true)}${result}
+                <button class="btn btn-orange" id="go" onclick="doTake()">Забрати</button>${links}`;
         }
-
         document.getElementById('bottom-sheet').innerHTML = `
             <div class="sheet-handle"></div>
             <div class="sheet-title">${escapeHtml(item.name)}</div>
             <div class="sheet-sub">Усього ${fmt(item.total)} ${item.unit}${item.min_qty != null ? ` · мінімум ${fmt(item.min_qty)}` : ''}</div>
-            <label class="field-label" style="margin-top:0">${mode === 'receipt' ? 'Куди' : mode === 'count' ? 'Де рахували' : 'Звідки беремо'}</label>
-            <div class="chips">${srcChips}</div>
+            <label class="field-label" style="margin-top:0">${mode === 'receipt' ? 'Куди прийшло' : mode === 'count' ? 'Де рахували' : 'Звідки беремо'}</label>
+            <div class="chips">${chips}</div>
             ${body}`;
+        updateResult();
+    }
+
+    // «було → стане» до натискання; неможлива кількість — кнопка неактивна
+    function updateResult() {
+        const box = document.getElementById('result');
+        if (!box || !sheet) return;
+        const { item, src, mode, qty, work } = sheet;
+        const have = bal(item, src);
+        const line = (id, after) => `${escapeHtml(shortLoc(locName(id)))}: ${fmt(bal(item, id))} → <b>${fmt(after)}</b>`;
+        let text = '', bad = '';
+        if (Number.isNaN(qty) || Number.isNaN(work)) bad = 'Вкажіть кількість';
+        else if (mode === 'count') text = line(src, qty);
+        else if (!(qty > 0)) bad = 'Вкажіть кількість';
+        else if (mode === 'receipt') text = line(src, have + qty);
+        else if (qty > have) bad = `Тут лише ${fmt(have)} ${item.unit}`;
+        else if (mode === 'transfer' || src === garage().id) text = line(src, have - qty);
+        else if (work > qty) bad = 'В роботу не може бути більше, ніж забрали';
+        else {
+            const rest = round3(qty - work);
+            text = line(src, have - qty)
+                + (rest > 0 ? `<br>${line(garage().id, bal(item, garage().id) + rest)}` : '')
+                + (work > 0 ? `<br>🔥 В роботу: <b>${fmt(work)}</b>` : '');
+        }
+        box.innerHTML = bad || text;
+        box.classList.toggle('bad', !!bad);
+        document.querySelectorAll('#go, .go').forEach(b => { b.disabled = !!bad; });
     }
 
     function parseQty(v) {
-        const n = parseFloat(String(v).replace(',', '.'));
-        return isNaN(n) ? 0 : n;
+        const t = String(v).trim().replace(',', '.');
+        return /^\d+(\.\d*)?$/.test(t) ? round3(parseFloat(t)) : NaN;
+    }
+
+    function setField(field, v) {
+        sheet[field] = field === 'work' && !v.trim() ? 0 : parseQty(v);
+        updateResult();
+    }
+
+    function stepQty(field, dir) {
+        let max = Infinity;
+        if (field === 'work') max = sheet.qty || 0;
+        else if (takes()) max = bal(sheet.item, sheet.src);
+        sheet[field] = Math.min(max, Math.max(0, round3((sheet[field] || 0) + dir * stepOf(sheet.item))));
+        document.getElementById(`in-${field}`).value = fmt(sheet[field]);
+        if (field === 'qty' && sheet.work > sheet.qty) {
+            sheet.work = sheet.qty;
+            const w = document.getElementById('in-work');
+            if (w) w.value = fmt(sheet.work);
+        }
+        haptic('light');
+        updateResult();
     }
 
     function setSrc(id) {
         sheet.src = id;
-        if (sheet.mode === 'main') sheet.qty = Math.min(sheet.qty, Math.max(bal(sheet.item, id), stepOf(sheet.item))) || 1;
+        resetQty();
         haptic('light');
         renderSheet();
     }
 
     function setMode(m) {
         sheet.mode = m;
-        sheet.qty = m === 'count' ? bal(sheet.item, sheet.src) : 1;
+        resetQty();
         renderSheet();
     }
 
-    function stepQty(dir) {
-        const step = stepOf(sheet.item);
-        sheet.qty = Math.max(0, Math.round((sheet.qty + dir * step) * 1000) / 1000);
-        document.getElementById('qty-input').value = fmt(sheet.qty);
-        haptic('light');
+    // ─── ДІЇ ─────────────────────────────────────────
+    async function refresh() {
+        try {
+            await loadStock();
+            if (document.getElementById('view-history').style.display !== 'none') await loadHistory();
+        } catch (e) { console.error(e); }
     }
 
-    // ─── ДІЇ ─────────────────────────────────────────
     async function runAction(path, body, okText) {
         if (busy) return;
         busy = true;
@@ -495,55 +509,58 @@
             const res = await apiPost(path, body);
             haptic('medium');
             closeSheet();
-            showToast(okText, 'success', res.id || null);
-            await loadStock();
-            if (document.getElementById('view-history').style.display !== 'none') loadHistory();
+            showToast(okText, 'success', res.ids || (res.id ? [res.id] : null));
+            await refresh();
         } catch (e) {
             haptic('medium');
             showToast(e.message || 'Помилка', 'error');
+            await refresh();                       // хтось міг щойно забрати — показати свіжі залишки
+            if (sheet) {
+                sheet.item = items.find(i => i.id === sheet.item.id) || sheet.item;
+                renderSheet();
+            }
         } finally { busy = false; }
     }
 
-    function qtyOrWarn() {
-        if (!(sheet.qty > 0)) { showToast('Вкажіть кількість', 'error'); return null; }
-        return sheet.qty;
+    const what = () => `${sheet.item.name} ${fmt(sheet.qty)} ${sheet.item.unit}`;
+
+    function doTake() {
+        const { item, src, qty, work } = sheet, rest = round3(qty - work);
+        const parts = [work > 0 ? `в роботу ${fmt(work)}` : '', rest > 0 ? `в Гараж ${fmt(rest)}` : ''].filter(Boolean).join(', ');
+        runAction('/api/stock/take', { item_id: item.id, qty, work_qty: work, from_loc: src, to_loc: garage().id },
+                  `${item.name}: ${parts}`);
     }
 
     function doWork() {
-        const q = qtyOrWarn(); if (q === null) return;
-        const { item, src } = sheet;
-        runAction('/api/stock/move', { kind: 'to_work', item_id: item.id, qty: q, from_loc: src },
-                  `🔥 В роботу: ${item.name} ${fmt(q)} ${item.unit}`);
+        runAction('/api/stock/move', { kind: 'to_work', item_id: sheet.item.id, qty: sheet.qty, from_loc: sheet.src },
+                  `🔥 В роботу: ${what()}`);
     }
 
     function doTransfer(dest) {
-        const q = qtyOrWarn(); if (q === null) return;
-        const { item, src } = sheet;
-        runAction('/api/stock/move', { kind: 'transfer', item_id: item.id, qty: q, from_loc: src, to_loc: dest },
-                  `➡️ ${item.name} ${fmt(q)} ${item.unit} → ${shortLoc(locName(dest))}`);
+        runAction('/api/stock/move', { kind: 'transfer', item_id: sheet.item.id, qty: sheet.qty, from_loc: sheet.src, to_loc: dest },
+                  `${what()} → ${shortLoc(locName(dest))}`);
     }
 
     function doReceipt() {
-        const q = qtyOrWarn(); if (q === null) return;
-        const { item, src } = sheet;
-        runAction('/api/stock/move', { kind: 'receipt', item_id: item.id, qty: q, to_loc: src },
-                  `＋ ${item.name} ${fmt(q)} ${item.unit} на «${shortLoc(locName(src))}»`);
+        runAction('/api/stock/move', { kind: 'receipt', item_id: sheet.item.id, qty: sheet.qty, to_loc: sheet.src },
+                  `＋ ${what()} на «${shortLoc(locName(sheet.src))}»`);
     }
 
     function doCount() {
-        const { item, src, qty } = sheet;
-        runAction('/api/stock/count', { item_id: item.id, location_id: src, qty },
-                  `✎ ${item.name} на «${shortLoc(locName(src))}»: ${fmt(qty)} ${item.unit}`);
+        runAction('/api/stock/count', { item_id: sheet.item.id, location_id: sheet.src, qty: sheet.qty },
+                  `✎ «${shortLoc(locName(sheet.src))}»: ${what()}`);
     }
 
-    async function undoMove(id) {
+    async function undoMove(ids) {
+        if (busy) return;
+        busy = true;
         try {
-            await apiPost('/api/stock/undo', { move_id: id });
+            await apiPost('/api/stock/undo', { move_ids: ids });
             haptic('medium');
             showToast('↩ Скасовано');
-            await loadStock();
-            if (document.getElementById('view-history').style.display !== 'none') loadHistory();
         } catch (e) { showToast(e.message || 'Не вдалось скасувати', 'error'); }
+        await refresh();
+        busy = false;
     }
 
     // ─── ІСТОРІЯ ─────────────────────────────────────
@@ -583,7 +600,7 @@
                         <div class="move-text">${moveText(m)}</div>
                         <div class="move-meta">${escapeHtml(m.user)} · ${escapeHtml(m.at)}${m.undone ? ' · скасовано' : ''}${m.comment && m.kind !== 'undo' ? ' · ' + escapeHtml(m.comment) : ''}</div>
                     </div>
-                    ${canUndo(m) ? `<button class="undo-btn" onclick="undoMove(${m.id})">↩</button>` : ''}
+                    ${canUndo(m) ? `<button class="undo-btn" onclick="undoMove([${m.id}])">↩</button>` : ''}
                 </div>`).join('');
         } catch (e) {
             box.innerHTML = `<div class="hint">Помилка завантаження</div>`;
@@ -592,116 +609,62 @@
 
     // ─── НАВІГАЦІЯ ───────────────────────────────────
     function showView(name) {
-        ['stock', 'history', 'admin'].forEach(v => {
+        ['stock', 'history'].forEach(v => {
             document.getElementById(`view-${v}`).style.display = v === name ? '' : 'none';
             document.getElementById(`nav-${v}`).classList.toggle('active', v === name);
         });
         haptic('light');
         if (name === 'history') loadHistory();
-        if (name === 'admin') renderAdmin();
     }
 
-    // ─── РОЗШИРЕНІ ───────────────────────────────────
-    // Один обраний склад (admLoc) керує всією вкладкою: «Прийшло», нова позиція, список залишків.
-    function renderAdmin() {
-        if (!canAdmin || admLoc === null) return;
-        const nm = shortLoc(locName(admLoc));
-        document.getElementById('adm-loc-chips').innerHTML = locations.map(l =>
-            `<button class="chip ${l.id === admLoc ? 'active' : ''}" onclick="pickAdmLoc(${l.id})">${escapeHtml(shortLoc(l.name))}</button>`).join('');
-        document.getElementById('rcpt-title').textContent = `＋ Прийшло на «${nm}»`;
-        document.getElementById('rcpt-btn').textContent = `＋ Додати на «${nm}»`;
-        document.getElementById('new-title').textContent = `➕ Нова позиція на «${nm}»`;
-        document.getElementById('new-btn').textContent = `Додати позицію на «${nm}»`;
-        const sel = document.getElementById('rcpt-item');
-        const keep = sel.value;
-        sel.innerHTML = items.map(i =>
-            `<option value="${i.id}">${escapeHtml(i.name)} — тут ${fmt(bal(i, admLoc))} ${i.unit}</option>`).join('');
-        if (keep && items.some(i => String(i.id) === keep)) sel.value = keep;
-        onRcptItem();
-    }
-
-    function pickAdmLoc(id) {
-        admLoc = id;
-        document.getElementById('imp-preview').innerHTML = '';
+    // ─── НОВА ПОЗИЦІЯ (stock_admin) ──────────────────
+    function openNewItem() {
+        sheet = null;
+        newUnit = 'кор';
+        newLoc = activeLoc === 'all' ? garage().id : activeLoc;
+        document.getElementById('bottom-sheet').innerHTML = `
+            <div class="sheet-handle"></div>
+            <div class="sheet-title">Нова позиція</div>
+            <label class="field-label">Назва (як записано на складі)</label>
+            <input type="text" id="new-name" placeholder="напр. Імбир чай" autocomplete="off">
+            <label class="field-label">Одиниця</label>
+            <div class="chips" id="new-unit"></div>
+            <label class="field-label">Де лежить</label>
+            <div class="chips" id="new-loc"></div>
+            <label class="field-label">Скільки зараз (можна не вказувати)</label>
+            <input type="text" id="new-qty" inputmode="decimal" placeholder="0">
+            <label class="field-label">Мінімум для замовлення (необов'язково)</label>
+            <input type="text" id="new-min" inputmode="decimal" placeholder="напр. 5">
+            <button class="btn btn-green" onclick="createItem()">Додати позицію</button>`;
+        renderNewChips();
         haptic('light');
-        renderAdmin();
+        showSheet();
     }
 
-    function rcptItem() { return items.find(i => String(i.id) === document.getElementById('rcpt-item').value); }
-    function onRcptItem() {
-        const it = rcptItem();
-        document.getElementById('rcpt-unit').textContent = it ? (it.unit === 'кг' ? 'кілограм' : 'коробок') : '';
-    }
-    function stepRcpt(dir) {
-        const it = rcptItem(); if (!it) return;
-        const inp = document.getElementById('rcpt-qty');
-        const step = it.unit === 'кг' ? 0.5 : 1;
-        inp.value = fmt(Math.max(0, Math.round((parseQty(inp.value) + dir * step) * 1000) / 1000));
-        haptic('light');
-    }
-
-    async function doAdminReceipt() {
-        const it = rcptItem();
-        const q = parseQty(document.getElementById('rcpt-qty').value);
-        if (!it) { showToast('Оберіть позицію', 'error'); return; }
-        if (!(q > 0)) { showToast('Вкажіть кількість', 'error'); return; }
-        await runAction('/api/stock/move', { kind: 'receipt', item_id: it.id, qty: q, to_loc: admLoc },
-                        `＋ ${it.name} ${fmt(q)} ${it.unit} на «${shortLoc(locName(admLoc))}»`);
-        document.getElementById('rcpt-qty').value = '1';
-    }
-
-    function pickNewUnit(u) {
-        newUnit = u;
-        document.querySelectorAll('#new-unit-chips .chip').forEach(c => c.classList.toggle('active', c.dataset.unit === u));
-        haptic('light');
+    function renderNewChips() {
+        document.getElementById('new-unit').innerHTML = [['кор', 'Коробки'], ['кг', 'Кілограми']].map(([u, label]) =>
+            `<button class="chip ${u === newUnit ? 'active' : ''}" onclick="newUnit = '${u}'; renderNewChips()">${label}</button>`).join('');
+        document.getElementById('new-loc').innerHTML = locations.map(l =>
+            `<button class="chip ${l.id === newLoc ? 'active' : ''}" onclick="newLoc = ${l.id}; renderNewChips()">${escapeHtml(shortLoc(l.name))}</button>`).join('');
     }
 
     async function createItem() {
+        if (busy) return;
         const name = document.getElementById('new-name').value.trim();
         if (name.length < 2) { showToast('Вкажіть назву', 'error'); return; }
+        busy = true;
         try {
             await apiPost('/api/stock/item', {
-                name, unit: newUnit, location_id: admLoc,
+                name, unit: newUnit, location_id: newLoc,
                 qty: document.getElementById('new-qty').value || 0,
                 min_qty: document.getElementById('new-min').value || null,
             });
             haptic('medium');
+            closeSheet();
             showToast(`Додано: ${name}`);
-            ['new-name', 'new-qty', 'new-min'].forEach(id => document.getElementById(id).value = '');
-            await loadStock();
+            await refresh();
         } catch (e) { showToast(e.message || 'Помилка', 'error'); }
-    }
-
-    let importRows = null;
-    async function importPreview() {
-        const text = document.getElementById('imp-text').value;
-        if (!text.trim()) { showToast('Вставте список', 'error'); return; }
-        try {
-            const res = await apiPost('/api/stock/import', { location_id: admLoc, text, apply: false });
-            importRows = res.rows;
-            const rows = res.rows.map(r => `
-                <div class="preview-row">
-                    <span>${escapeHtml(r.name)}${r.new ? '<span class="new-tag">нова</span>' : ''}</span>
-                    <span>${r.new ? '' : `<small>${fmt(r.current)} →</small> `}<b>${fmt(r.target)} ${r.unit}</b></span>
-                </div>`).join('');
-            const skipped = res.skipped.length
-                ? `<div style="color:var(--tg-theme-hint-color); font-size:12px; margin-top:8px;">Пропущено рядків: ${res.skipped.length}</div>` : '';
-            document.getElementById('imp-preview').innerHTML = res.rows.length
-                ? `<div style="margin-top:12px">${rows}${skipped}</div>
-                   <button class="btn btn-green" onclick="importApply()">Застосувати для «${escapeHtml(shortLoc(locName(admLoc)))}»</button>`
-                : '<div class="hint">Не знайшов жодного рядка «назва кількість»</div>';
-        } catch (e) { showToast(e.message || 'Помилка', 'error'); }
-    }
-
-    async function importApply() {
-        try {
-            await apiPost('/api/stock/import', { location_id: admLoc, text: document.getElementById('imp-text').value, apply: true });
-            haptic('medium');
-            showToast('Залишки оновлено');
-            document.getElementById('imp-text').value = '';
-            document.getElementById('imp-preview').innerHTML = '';
-            await loadStock();
-        } catch (e) { showToast(e.message || 'Помилка', 'error'); }
+        finally { busy = false; }
     }
 
     // ─── СТАРТ ───────────────────────────────────────
